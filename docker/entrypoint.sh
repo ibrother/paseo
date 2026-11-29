@@ -37,11 +37,13 @@ ensure_dir "$XDG_STATE_HOME"
 ensure_dir "$XDG_CACHE_HOME"
 
 # Only launch async bootstrap when starting the Paseo daemon (no command override).
+# Double-fork via subshell so the background bootstrap is reparented to tini (PID 1)
+# and reaped on exit instead of becoming a zombie under Paseo Supervisor after exec.
 if [[ "$#" -eq 0 && "${PASEO_BOOTSTRAP_HOME_TOOLS}" != "false" ]]; then
   if [[ "$(id -u)" == "0" ]]; then
-    gosu paseo /usr/local/bin/paseo-bootstrap-home-tools </dev/null >/dev/null 2>&1 &
+    (gosu paseo /usr/local/bin/paseo-bootstrap-home-tools </dev/null >/dev/null 2>&1 &)
   else
-    /usr/local/bin/paseo-bootstrap-home-tools </dev/null >/dev/null 2>&1 &
+    (/usr/local/bin/paseo-bootstrap-home-tools </dev/null >/dev/null 2>&1 &)
   fi
 fi
 

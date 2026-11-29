@@ -15,7 +15,6 @@ STATE_DIR="${XDG_STATE_HOME}/paseo-bootstrap"
 LOG_FILE="${XDG_STATE_HOME}/bootstrap-home-tools.log"
 LOCK_FILE="${STATE_DIR}/bootstrap.lock"
 MISE_CONFIG_FILE="${XDG_CONFIG_HOME}/mise/config.toml"
-MISE_DEFAULT_CONFIG="/etc/paseo/mise.default.toml"
 
 mkdir -p "${LOCAL_BIN}" "${NPM_CONFIG_PREFIX}/bin" "${STATE_DIR}" "${XDG_CONFIG_HOME}/mise"
 
@@ -56,9 +55,25 @@ install_mise() {
       | MISE_INSTALL_PATH="${LOCAL_BIN}/mise" sh || return 1
   fi
 
-  if [[ ! -f "${MISE_CONFIG_FILE}" && -f "${MISE_DEFAULT_CONFIG}" ]]; then
-    log "Seeding default mise config at ${MISE_CONFIG_FILE}"
-    cp "${MISE_DEFAULT_CONFIG}" "${MISE_CONFIG_FILE}" || return 1
+  if [[ ! -f "${MISE_CONFIG_FILE}" ]]; then
+    log "Creating initial persistent mise config at ${MISE_CONFIG_FILE}"
+    cat <<'EOF' >"${MISE_CONFIG_FILE}" || return 1
+[tools]
+ast-grep = "latest"
+duckdb = "latest"
+fd = "latest"
+gh = "latest"
+"github:boyter/scc" = "latest"
+gitleaks = "latest"
+jq = "latest"
+ripgrep = "latest"
+rtk = "latest"
+ruff = "latest"
+sd = "latest"
+shellcheck = "latest"
+uv = "latest"
+yq = "latest"
+EOF
   fi
 
   log "Installing mise tools into ${XDG_DATA_HOME}/mise"

@@ -19,7 +19,6 @@ ENV NPM_CONFIG_PREFIX=/home/paseo/.local/npm-global \
     PATH="/home/paseo/.local/bin:/home/paseo/.local/npm-global/bin:${PATH}:/home/paseo/.local/share/mise/shims"
 
 COPY --chmod=0644 docker/paseo-path.sh /etc/profile.d/paseo-path.sh
-COPY --chmod=0644 docker/mise.default.toml /etc/paseo/mise.default.toml
 COPY --chmod=0755 docker/bootstrap-home-tools.sh /usr/local/bin/paseo-bootstrap-home-tools
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/paseo-custom-entrypoint
 
