@@ -13,37 +13,14 @@ RUN apt-get update \
         tree \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. mise + modern CLI tools (multi-arch: amd64 / arm64, system-wide read-only shims)
-# Symlink shims (except `sg`, avoiding conflict with /usr/bin/sg) into /usr/local/bin
-# so tools remain available even in login shells that reset PATH.
-ENV MISE_DATA_DIR=/usr/local/share/mise \
-    MISE_CONFIG_DIR=/etc/mise \
-    PATH="$PATH:/usr/local/share/mise/shims"
+# 2. User-writable persistent tool & agent CLI paths under $HOME (/home/paseo)
+# Keep mise shims after system PATH so /usr/bin/sg is not shadowed by ast-grep's sg.
+ENV NPM_CONFIG_PREFIX=/home/paseo/.local/npm-global \
+    PATH="/home/paseo/.local/bin:/home/paseo/.local/npm-global/bin:${PATH}:/home/paseo/.local/share/mise/shims"
 
-RUN curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh \
-    && MISE_CACHE_DIR=/tmp/mise-cache MISE_YES=1 mise use -g \
-        ripgrep@latest \
-        fd@latest \
-        jq@latest \
-        shellcheck@latest \
-        gh@latest \
-        uv@latest \
-        ruff@latest \
-        ast-grep@latest \
-        yq@latest \
-        sd@latest \
-        duckdb@latest \
-        github:boyter/scc@latest \
-        gitleaks@latest \
-        rtk@latest \
-    && find /usr/local/share/mise/shims -maxdepth 1 -type l ! -name sg -exec ln -sf {} /usr/local/bin/ \; \
-    && rm -rf /tmp/mise-cache
+COPY --chmod=0644 docker/paseo-path.sh /etc/profile.d/paseo-path.sh
+COPY --chmod=0644 docker/mise.default.toml /etc/paseo/mise.default.toml
+COPY --chmod=0755 docker/bootstrap-home-tools.sh /usr/local/bin/paseo-bootstrap-home-tools
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/paseo-custom-entrypoint
 
-# 3. Official install script: Antigravity CLI (not in apt/mise/npm)
-RUN curl -fsSL https://antigravity.google/cli/install.sh \
-    | bash -s -- --dir /usr/local/bin
-
-# 4. Node package manager (npm): AI coding CLIs
-RUN npm install -g @openai/codex @anthropic-ai/claude-code \
-    && npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
-    && npm cache clean --force
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/paseo-custom-entrypoint"]
