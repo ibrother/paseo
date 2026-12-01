@@ -6,17 +6,20 @@ set -euo pipefail
 : "${XDG_DATA_HOME:=${HOME}/.local/share}"
 : "${XDG_STATE_HOME:=${HOME}/.local/state}"
 : "${XDG_CACHE_HOME:=${HOME}/.cache}"
-: "${NPM_CONFIG_PREFIX:=${HOME}/.local/npm-global}"
 
-export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME NPM_CONFIG_PREFIX
+export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 
 LOCAL_BIN="${HOME}/.local/bin"
+case ":${PATH}:" in
+  *":${LOCAL_BIN}:"*) ;;
+  *) export PATH="${LOCAL_BIN}:${PATH}" ;;
+esac
 STATE_DIR="${XDG_STATE_HOME}/paseo-bootstrap"
 LOG_FILE="${XDG_STATE_HOME}/bootstrap-home-tools.log"
 LOCK_FILE="${STATE_DIR}/bootstrap.lock"
 MISE_CONFIG_FILE="${XDG_CONFIG_HOME}/mise/config.toml"
 
-mkdir -p "${LOCAL_BIN}" "${NPM_CONFIG_PREFIX}/bin" "${STATE_DIR}" "${XDG_CONFIG_HOME}/mise"
+mkdir -p "${LOCAL_BIN}" "${STATE_DIR}" "${XDG_CONFIG_HOME}/mise"
 
 # Fast-path exit when every bootstrap target has already completed.
 if [[ -f "${STATE_DIR}/mise.done" &&
@@ -42,7 +45,6 @@ log() {
 
 log "Starting background bootstrap into ${HOME}"
 failed=0
-ran_npm=0
 
 install_mise() {
   if [[ -f "${STATE_DIR}/mise.done" ]]; then
@@ -98,24 +100,49 @@ install_agy() {
   log "Antigravity CLI bootstrap completed"
 }
 
-install_npm_agent() {
-  local name="$1"
-  local bin_name="$2"
-  local pkg="$3"
-  shift 3
-
-  if [[ -f "${STATE_DIR}/${name}.done" ]]; then
+install_codex() {
+  if [[ -f "${STATE_DIR}/codex.done" ]]; then
     return 0
   fi
 
-  if [[ ! -x "${NPM_CONFIG_PREFIX}/bin/${bin_name}" ]]; then
-    log "Installing ${pkg} into ${NPM_CONFIG_PREFIX}"
-    npm install -g "$@" "${pkg}" || return 1
-    ran_npm=1
+  if [[ ! -x "${LOCAL_BIN}/codex" ]]; then
+    log "Installing Codex CLI into ${LOCAL_BIN}"
+    curl -fsSL --retry 3 --retry-delay 2 https://chatgpt.com/codex/install.sh \
+      | CODEX_NON_INTERACTIVE=true CODEX_INSTALL_DIR="${LOCAL_BIN}" sh || return 1
   fi
 
-  touch "${STATE_DIR}/${name}.done" || return 1
-  log "${pkg} bootstrap completed"
+  touch "${STATE_DIR}/codex.done" || return 1
+  log "Codex CLI bootstrap completed"
+}
+
+install_claude() {
+  if [[ -f "${STATE_DIR}/claude.done" ]]; then
+    return 0
+  fi
+
+  if [[ ! -x "${LOCAL_BIN}/claude" ]]; then
+    log "Installing Claude Code into ${LOCAL_BIN}"
+    curl -fsSL --retry 3 --retry-delay 2 https://claude.ai/install.sh \
+      | bash || return 1
+  fi
+
+  touch "${STATE_DIR}/claude.done" || return 1
+  log "Claude Code bootstrap completed"
+}
+
+install_pi() {
+  if [[ -f "${STATE_DIR}/pi.done" ]]; then
+    return 0
+  fi
+
+  if [[ ! -x "${LOCAL_BIN}/pi" ]]; then
+    log "Installing Pi into ${LOCAL_BIN}"
+    curl -fsSL --retry 3 --retry-delay 2 https://pi.dev/install.sh \
+      | sh || return 1
+  fi
+
+  touch "${STATE_DIR}/pi.done" || return 1
+  log "Pi bootstrap completed"
 }
 
 if ! install_mise; then
@@ -128,23 +155,19 @@ if ! install_agy; then
   failed=1
 fi
 
-if ! install_npm_agent "codex" "codex" "@openai/codex"; then
-  log "ERROR: @openai/codex bootstrap failed (will retry on next container start)"
+if ! install_codex; then
+  log "ERROR: codex bootstrap failed (will retry on next container start)"
   failed=1
 fi
 
-if ! install_npm_agent "claude" "claude" "@anthropic-ai/claude-code"; then
-  log "ERROR: @anthropic-ai/claude-code bootstrap failed (will retry on next container start)"
+if ! install_claude; then
+  log "ERROR: claude bootstrap failed (will retry on next container start)"
   failed=1
 fi
 
-if ! install_npm_agent "pi" "pi" "@earendil-works/pi-coding-agent" --ignore-scripts; then
-  log "ERROR: @earendil-works/pi-coding-agent bootstrap failed (will retry on next container start)"
+if ! install_pi; then
+  log "ERROR: pi bootstrap failed (will retry on next container start)"
   failed=1
-fi
-
-if [[ "${ran_npm}" -eq 1 ]]; then
-  npm cache clean --force || true
 fi
 
 if [[ "${failed}" -eq 0 ]]; then

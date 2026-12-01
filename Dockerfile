@@ -15,8 +15,7 @@ RUN apt-get update \
 
 # 2. User-writable persistent tool & agent CLI paths under $HOME (/home/paseo)
 # Keep mise shims after system PATH so /usr/bin/sg is not shadowed by ast-grep's sg.
-ENV NPM_CONFIG_PREFIX=/home/paseo/.local/npm-global \
-    PATH="/home/paseo/.local/bin:/home/paseo/.local/npm-global/bin:${PATH}:/home/paseo/.local/share/mise/shims"
+ENV PATH="/home/paseo/.local/bin:${PATH}:/home/paseo/.local/share/mise/shims"
 
 COPY --chmod=0644 docker/paseo-path.sh /etc/profile.d/paseo-path.sh
 COPY --chmod=0755 docker/bootstrap-home-tools.sh /usr/local/bin/paseo-bootstrap-home-tools

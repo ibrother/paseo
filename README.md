@@ -18,7 +18,7 @@
 - **极简底座 + 异步冷启动引导**：仅将基础 `apt` 工具打进镜像；`mise` 与 Agent CLI 在首次启动时通过 `tini` 托管的双 fork 后台进程异步安装（零僵尸进程、不阻塞 Paseo Web UI 启动）。
 - **全量持久化 + 在线自更新**：所有工具与 Agent CLI 均安装在非 root 用户 `paseo` 可写的 `/home/paseo` 目录内，既随卷持久化，又可直接通过 Paseo UI 的 **Update** 按钮或终端命令原地更新，无 `/usr/local` 权限报错。
 - **幂等与防并发**：使用 `flock` 防止重启重叠执行，按组件维护独立的 `.done` 状态标记；单个工具网络失败不影响其余工具并在下次启动自动重试，已完成的组件绝不覆盖用户的手动增删改。
-- **Shell 与 PATH 兼容**：预设 `NPM_CONFIG_PREFIX` 及用户级 `PATH`，同步写入 `/etc/profile.d/paseo-path.sh` 确保 `sh -lc` / `bash -l` 生效，且将 `mise/shims` 置于系统路径之后，避免 `ast-grep` 的 `sg` 覆盖 `/usr/bin/sg`。
+- **Shell 与 PATH 兼容**：预设用户级 `PATH` 并同步写入 `/etc/profile.d/paseo-path.sh` 确保 `sh -lc` / `bash -l` 生效，且将 `mise/shims` 置于系统路径之后，避免 `ast-grep` 的 `sg` 覆盖 `/usr/bin/sg`。
 
 ---
 
@@ -51,14 +51,14 @@
 
 ### 3. AI Agent CLI（首次启动异步装入用户目录，独立于 `mise`）
 
-不经过 `mise` 安装，以确保各 CLI 自带更新命令和 Paseo UI 的一键更新均可原生生效：
+统一采用各项目官方安装脚本装入 `~/.local/bin` 与各自的用户目录，不经过 `mise` 或全局 `npm`，确保各 CLI 原生自更新和 Paseo UI 的一键更新均可直接生效：
 
-| Agent CLI | 安装来源 | 安装路径 |
+| Agent CLI | 官方安装脚本 | 安装落点 |
 | :--- | :--- | :--- |
-| **Antigravity (`agy`)** | 官方脚本 `antigravity.google/cli/install.sh` | `~/.local/bin/agy` |
-| **Codex (`codex`)** | `npm install -g @openai/codex` | `~/.local/npm-global/bin/codex` |
-| **Claude Code (`claude`)** | `npm install -g @anthropic-ai/claude-code` | `~/.local/npm-global/bin/claude` |
-| **Pi (`pi`)** | `npm install -g --ignore-scripts @earendil-works/pi-coding-agent` | `~/.local/npm-global/bin/pi` |
+| **Antigravity (`agy`)** | `antigravity.google/cli/install.sh` | `~/.local/bin/agy` |
+| **Codex (`codex`)** | `chatgpt.com/codex/install.sh` | `~/.local/bin/codex` + `~/.codex/packages/standalone` |
+| **Claude Code (`claude`)** | `claude.ai/install.sh` | `~/.local/bin/claude` + `~/.local/share/claude` |
+| **Pi (`pi`)** | `pi.dev/install.sh` | `~/.local/bin/pi` + `~/.pi/agent/install` |
 
 ---
 
@@ -195,7 +195,6 @@ spec:
 | `PASEO_PASSWORD` | 空 | 控制面访问密码（暴露到局域网或公网时务必设置） |
 | `PASEO_HOSTNAMES` | 空 | 允许访问的域名列表（逗号分隔，如 `paseo.example.com,.lan`） |
 | `PASEO_BOOTSTRAP_HOME_TOOLS` | `true` | 设为 `false` 可禁用启动时的后台工具自动安装 |
-| `NPM_CONFIG_PREFIX` | `/home/paseo/.local/npm-global` | 全局 npm 包安装目录（已预置，确保 `paseo` 用户可写） |
 
 ### 首次启动检查与登录认证
 
@@ -226,8 +225,7 @@ spec:
 | `/home/paseo/.paseo/` | Paseo 配置、会话记录、worktrees、daemon 日志 |
 | `/home/paseo/.config/mise/config.toml` | `mise` 全局工具清单（可自由编辑，重启不会被覆盖） |
 | `/home/paseo/.local/share/mise/` | `mise` 安装的工具版本与 shims |
-| `/home/paseo/.local/bin/` | `mise`、`agy` 等用户级二进制 |
-| `/home/paseo/.local/npm-global/` | `claude`、`codex`、`pi` 等全局 npm 包 |
+| `/home/paseo/.local/bin/` | `mise`、`agy`、`claude`、`codex`、`pi` 等用户级二进制 |
 | `/home/paseo/.local/state/paseo-bootstrap/` | 各组件初始化完成标记（`*.done`）与锁文件 |
 | `/home/paseo/.local/state/bootstrap-home-tools.log` | 后台初始化日志 |
 
@@ -253,17 +251,17 @@ mise self-update
 
 ### 变更与更新 Agent CLI
 
-- **Paseo UI 更新**：在 **Settings → Providers** 中直接对 `Claude`、`Codex`、`Pi` 点击 **Update**（因已安装在用户可写的 `~/.local/npm-global`，会直接原地升级）。
+- **Paseo UI 更新**：在 **Settings → Providers** 中直接对 `Claude`、`Codex`、`Pi` 点击 **Update**（全部位于用户可写目录，会直接原地升级）。
 - **终端更新**：
 
   ```bash
   agy update                  # Antigravity（运行时也会自动后台更新）
-  claude update               # 或 npm install -g @anthropic-ai/claude-code@latest
-  codex update                # 或 npm install -g @openai/codex@latest
-  pi update --self            # 或 npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
+  claude update               # Claude Code 原生自更新
+  codex update                # Codex 原生自更新
+  pi update --self            # Pi 托管安装自更新
   ```
 
-- **卸载某个默认 Agent CLI**：直接删除二进制或 `npm uninstall -g <pkg>` 即可。由于对应 `~/.local/state/paseo-bootstrap/<name>.done` 标记保留，容器重启不会重新装回。
+- **卸载某个默认 Agent CLI**：删除 `~/.local/bin/<name>` 及对应数据目录即可。由于 `~/.local/state/paseo-bootstrap/<name>.done` 标记保留，容器重启不会重新装回。
 
 ### 重新触发单组件引导
 
