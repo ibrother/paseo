@@ -13,13 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # 推送 tag
-      actions: write # 触发构建工作流
+    outputs:
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tag new upstream release and trigger build
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check latest upstream release and tag
+        id: check
         run: |
           set -euo pipefail
 
@@ -42,6 +42,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag "v${latest}"
           git push origin "v${latest}"
+          echo "version=${latest}" >> "$GITHUB_OUTPUT"
 
-          # GITHUB_TOKEN 推送的 tag 不会触发 push 事件，改用 workflow_dispatch 显式触发
-          gh workflow run docker-publish.yml --ref "v${latest}"
+  publish:
+    needs: check
+    if: needs.check.outputs.version != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      version: ${{ needs.check.outputs.version }}

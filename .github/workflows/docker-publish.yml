@@ -4,7 +4,13 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch: # 需选择 tag 作为 ref；由 check-upstream.yml 自动触发
+  workflow_dispatch: # 需选择 tag 作为 ref
+  workflow_call:
+    inputs:
+      version:
+        description: "上游 Paseo 版本号（不含前导 v）"
+        required: true
+        type: string
 
 env:
   REGISTRY: ghcr.io
@@ -28,11 +34,16 @@ jobs:
       - name: Resolve upstream version from tag
         id: v
         run: |
-          if [ "${{ github.ref_type }}" != "tag" ]; then
-            echo "必须在 tag 上运行（当前 ref: ${{ github.ref }}）" >&2
-            exit 1
+          if [ -n "${{ inputs.version }}" ]; then
+            version="${{ inputs.version }}"
+          else
+            if [ "${{ github.ref_type }}" != "tag" ]; then
+              echo "必须在 tag 上运行（当前 ref: ${{ github.ref }}）" >&2
+              exit 1
+            fi
+            version="${GITHUB_REF_NAME#v}"
           fi
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
           platform=${{ matrix.platform }}
           echo "pair=${platform//\//-}" >> "$GITHUB_OUTPUT"
 
@@ -85,7 +96,12 @@ jobs:
     steps:
       - name: Resolve upstream version from tag
         id: v
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/download-artifact@v4
         with:
